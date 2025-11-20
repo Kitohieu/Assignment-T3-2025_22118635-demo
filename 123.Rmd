@@ -1,0 +1,99 @@
+---
+title: "Vehicle Analytics Programming Project"
+author: "DINH Nguyen Trung Hieu, [22118635]"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+output:
+  html_document:
+    toc: true
+    df_print: paged
+  pdf_document:
+    toc: true
+    number_sections: true
+---
+# Task 1: Data Inspection, Cleaning, and Horsepower Distribution
+In this section, we inspect the structure of the datasets, clean missing values, convert categorical variables to factors, and visualize the distribution of horsepower. Missing values are represented by `"?"` and will be replaced with `NA`. We also assess whether imputing missing horsepower values with the median alters the data distribution.
+
+```{r set-working-directory}
+setwd("/Users/kitohieu/Downloads")
+```
+
+1. Read data, treating "?" as NA for any column
+```{r}
+# Load libraries
+library(ggplot2) # For plotting
+library(dplyr) # For data manipulation
+library(readr) #For reading CSV files
+
+# 1. Read data, treating "?" as NA for any column
+engine <- read_csv("Engine.csv", na = "?")
+automobile <- read.csv("Automobile.csv", stringsAsFactors = FALSE)
+maintenance <- read.csv("Maintenance.csv", stringsAsFactors = FALSE)
+
+# 2. Count rows that contain at least one "?" before read.csv (informational)
+#Note: since read.csv(..., na.strings="?") already converted "?" to NA,
+#We compute affected rows as rows that have any NA introduced from "?".
+#To approximate this, we'll count rows with any NA in the raw text by
+#Re-reading files as raw lines and checking "?" presence per line for transparency.
+
+count_rows_with_q <- function(file) {
+  lines <- readLines(file, warn = FALSE)
+  # ignore header line
+  if (length(lines) <= 1) return(0)
+  data_lines <- lines[-1]
+  sum(grepl("\\?", data_lines))
+}
+
+affected_engine_lines <- count_rows_with_q("Engine.csv")
+affected_auto_lines   <- count_rows_with_q("Automobile.csv")
+affected_maint_lines  <- count_rows_with_q("Maintenance.csv")
+
+cat("Lines containing ? before parsing: Engine =", affected_engine_lines,
+    ", Automobile =", affected_auto_lines,
+    ", Maintenance =", affected_maint_lines, "\n")
+
+# 3. After read.csv with na.strings="?", check number of rows with any NA per dataset
+rows_with_any_na <- function(df) sum(!complete.cases(df))
+cat("Rows with any NA (Engine):", rows_with_any_na(engine), "\n")
+cat("Rows with any NA (Automobile):", rows_with_any_na(automobile), "\n")
+cat("Rows with any NA (Maintenance):", rows_with_any_na(maintenance), "\n")
+
+# 4. Does replacing '?' with NA alter distribution? Quick checks:
+#For numeric columns, compare summary excluding NA vs with imputation.
+summary(engine$Horsepower)  # will show NA count
+# We'll record distribution metrics before imputation
+hp_before <- engine$Horsepower
+hp_summary_before <- summary(hp_before, na.rm = FALSE)
+
+# 5. Convert specified categorical variables to factors
+automobile$BodyStyles <- as.factor(automobile$BodyStyles)
+engine$FuelTypes <- as.factor(engine$FuelTypes)
+maintenance$ErrorCodes <- as.factor(maintenance$ErrorCodes)
+
+# 6. Impute missing Horsepower with median horsepower (computed excluding NAs)
+hp_median <- median(engine$Horsepower, na.rm = TRUE)
+cat("Median horsepower (used for imputation):", hp_median, "\n")
+engine$Horsepower[is.na(engine$Horsepower)] <- hp_median
+
+# 7. Distribution after imputation: record summary
+hp_after <- engine$Horsepower
+hp_summary_after <- summary(hp_after)
+cat("Horsepower summary before imputation (NA counts shown in previous):\n")
+print(hp_summary_before)
+cat("Horsepower summary after imputation:\n")
+print(hp_summary_after)
+
+# 8. Plot horsepower distribution (histogram with density overlay)
+p <- ggplot(engine, aes(x = Horsepower)) +
+  geom_histogram(aes(y = after_stat(count)), binwidth = 10, fill = "#4C72B0",
+                 color = "white", alpha = 0.8) +
+  geom_density(aes(y = after_stat(count)* 10), color = "#DD8452", linewidth = 1) +
+  theme_minimal() +
+  labs(title = "Horsepower distribution (Engine dataset)",
+       x = "Horsepower", y = "Count") +
+  theme(plot.title = element_text(hjust = 0.5))
+print(p)
+
+# 9. Optional: save the plot for report
+#ggsave("horsepower_distribution.png", p, width = 7, height = 4, dpi = 300)
+summary(mtcars)
+```
